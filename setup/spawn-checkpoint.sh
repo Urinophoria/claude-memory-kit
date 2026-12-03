@@ -130,7 +130,11 @@ PYEOF
           || die "this session's transcript ${LF} is NOT tracked by git (a .gitignore pattern? check: git check-ignore -v '${LF}') -- it never reaches canon"
         git -C "${REPO}" diff --quiet HEAD -- "${LF}" \
           || die "this session's transcript ${LF} has uncommitted changes -- transcript-autosave did not commit it"
-        git -C "${REPO}" show "HEAD:${LF}" 2>/dev/null | head -12 | grep -qF "| Session | \`${SID}\` |" \
+        # Capture the header first. On a big render (> ~64 KB) head exits after 12 lines, git show dies of SIGPIPE,
+        # and under pipefail that failed the WHOLE check: a false "collision" on a long-running session's large
+        # transcript. The grep alone decides.
+        HDR=$(git -C "${REPO}" show "HEAD:${LF}" 2>/dev/null | head -12) || true
+        grep -qF "| Session | \`${SID}\` |" <<<"${HDR}" \
           || die "${LF} in HEAD is ANOTHER session's transcript (a rendered-name collision) -- this session's is not in canon" ;;
       STALE\ *) die "this session's transcript was NOT re-rendered this run (${LIVE#STALE }, older than the live session) -- run: ${PY} transcripts/render-session.py render --all --project ALL -o transcripts/rendered --redact, read its error, then re-run begin" ;;
       MISSING\ *) die "this session's transcript was NOT rendered (${LIVE#MISSING }) -- run: ${PY} transcripts/render-session.py render --all --project ALL -o transcripts/rendered --redact, read its error, then re-run begin" ;;
